@@ -892,8 +892,12 @@ class BayesianBLP(ModelBuilder):
             self.build_model()
         with self.model:
             prior_pred = pm.sample_prior_predictive(samples, **kwargs)
+            self._drop_empty_prior_predictive(prior_pred)
             prior_pred["prior"].attrs["pymc_marketing_version"] = __version__
-            prior_pred["prior_predictive"].attrs["pymc_marketing_version"] = __version__
+            if "prior_predictive" in prior_pred.children:
+                prior_pred["prior_predictive"].attrs["pymc_marketing_version"] = (
+                    __version__
+                )
             self.set_idata_attrs(prior_pred)
         if extend_idata:
             if self.idata is not None:

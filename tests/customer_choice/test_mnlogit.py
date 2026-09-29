@@ -502,3 +502,12 @@ class TestEdgeCases:
 
         assert isinstance(model, pm.Model)
         assert X.shape[1] == 4  # Four alternatives
+
+
+def test_prior_predictive_var_names_without_observed(mnl):
+    mnl.build_model()
+    name = mnl.model.free_RVs[0].name
+    prior_pred = mnl.sample_prior_predictive(samples=5, var_names=[name])
+    assert "prior_predictive" not in prior_pred.children
+    assert name in prior_pred["prior"]
+    assert "prior_predictive" not in mnl.idata.children
