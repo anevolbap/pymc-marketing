@@ -1370,6 +1370,18 @@ class ModelBuilder(ABC, ModelIO, ModelFitter):
                             posterior_flat[var_name] = var
                 self.idata["/posterior"] = posterior_flat
 
+    @staticmethod
+    def _drop_empty_prior_predictive(prior_pred: xr.DataTree) -> None:
+        """Remove the ``prior_predictive`` group when it holds no variables.
+
+        This happens when ``var_names`` leaves out every observed variable.
+        """
+        if (
+            "prior_predictive" in prior_pred.children
+            and not prior_pred["prior_predictive"].data_vars
+        ):
+            del prior_pred["prior_predictive"]
+
     prior = create_idata_accessor(
         "prior",
         "The model hasn't been sampled yet, call .sample_prior_predictive() first",
@@ -1765,7 +1777,8 @@ class RegressionModelBuilder(ModelBuilder):
         Returns
         -------
         prior_predictive_samples : DataArray, shape (n_pred, samples)
-            Prior predictive samples for each input X
+            Prior predictive samples for each input X. If ``var_names`` leaves out
+            every observed variable, the ``prior`` draws of ``var_names`` instead.
 
         """
         if y is None:
@@ -1780,10 +1793,14 @@ class RegressionModelBuilder(ModelBuilder):
             prior_pred: xr.DataTree = pm.sample_prior_predictive(
                 draws=samples, **kwargs
             )
-            prior_pred["/prior"].attrs["pymc_marketing_version"] = __version__
-            prior_pred["/prior_predictive"].attrs["pymc_marketing_version"] = (
-                __version__
+            self._drop_empty_prior_predictive(prior_pred)
+            group = (
+                "prior_predictive"
+                if "prior_predictive" in prior_pred.children
+                else "prior"
             )
+            prior_pred["/prior"].attrs["pymc_marketing_version"] = __version__
+            prior_pred[group].attrs["pymc_marketing_version"] = __version__
             self.set_idata_attrs(prior_pred)
 
         if extend_idata:
@@ -1792,9 +1809,7 @@ class RegressionModelBuilder(ModelBuilder):
             else:
                 self.idata = prior_pred
 
-        result = az.extract(
-            prior_pred, "prior_predictive", combined=combined, keep_dataset=True
-        )
+        result = az.extract(prior_pred, group, combined=combined, keep_dataset=True)
         return result
 
     def sample_posterior_predictive(

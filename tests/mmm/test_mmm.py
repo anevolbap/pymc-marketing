@@ -399,6 +399,22 @@ def test_sample_prior_predictive(mmm: MMM, target_column, df: pd.DataFrame):
     assert isinstance(mmm.prior_predictive, xr.Dataset)
 
 
+def test_sample_prior_predictive_without_target(
+    mmm: MMM, target_column, df: pd.DataFrame
+):
+    X = df.drop(columns=[target_column])
+    y = df[target_column]
+    mmm.build_model(X, y)
+    mmm.add_original_scale_contribution_variable(var=["channel_contribution"])
+    result = mmm.sample_prior_predictive(
+        X, y, samples=10, var_names=["channel_contribution_original_scale"]
+    )
+
+    assert list(result.data_vars) == ["channel_contribution_original_scale"]
+    assert "channel_contribution_original_scale" in mmm.prior
+    assert "prior_predictive" not in mmm.idata.children
+
+
 class TestMultidimMMMEdgeCases:
     @staticmethod
     def _build_basic_mmm() -> MMM:
